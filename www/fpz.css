@@ -1,0 +1,304 @@
+/* ShinyFPZ ------------------------------------------------------------------ */
+:root {
+  --fpz-navy: #0B1F45;
+  --fpz-ink: #15233A;
+  --fpz-muted: #586579;
+  --fpz-line: #DCE2EA;
+  --fpz-ground: #F2F4F7;
+  --fpz-gold: #E6AB02;
+}
+
+body { background: var(--fpz-ground); color: var(--fpz-ink); }
+.container-fluid { padding: 0; }
+
+/* Header */
+.fpz-header {
+  background: var(--fpz-navy);
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 6px 20px;
+}
+.fpz-brand { display: flex; align-items: center; gap: 12px; }
+.fpz-brand img { height: 40px; width: auto; display: block; }
+.fpz-title { font-size: 1.2rem; font-weight: 700; letter-spacing: .01em; line-height: 1.2; }
+.fpz-subtitle { font-size: .8rem; color: #B9C6DC; }
+.fpz-chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16);
+  border-radius: 999px; padding: 5px 14px; font-size: .82rem;
+}
+.fpz-chip .fpz-chip-file { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.fpz-chip .fpz-chip-meta { color: #B9C6DC; }
+.fpz-header-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.fpz-header-link { color: #DDE5F2 !important; text-decoration: none; padding: 10px 8px; font-size: .88rem; }
+.fpz-header-link:hover { color: #fff !important; text-decoration: underline; }
+.btn-fpz-gold {
+  background: var(--fpz-gold); color: var(--fpz-navy); border: 0; font-weight: 600;
+}
+.btn-fpz-gold:hover, .btn-fpz-gold:focus { background: #F2BE2A; color: var(--fpz-navy); }
+.btn-fpz-icon {
+  width: 42px; height: 42px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25);
+  background: transparent; color: #fff; display: inline-flex; align-items: center; justify-content: center;
+}
+.btn-fpz-icon:hover { background: rgba(255,255,255,.1); color: #fff; }
+
+/* Body + sidebar */
+.fpz-body { padding: 10px 16px 12px; }
+.fpz-body > .bslib-sidebar-layout {
+  --_sidebar-bg: transparent; --_main-bg: transparent; --_border: none;
+  background: transparent; border: 0;
+}
+.fpz-body > .bslib-sidebar-layout > .sidebar { background: transparent !important; border-right: 0; }
+/* bslib pulls sidebar accordions out to the sidebar edges with negative
+   margins; keep its default padding so nothing is clipped, and leave the
+   main area's padding alone so the collapse button doesn't cover content. */
+.fpz-body .bslib-sidebar-layout > .sidebar > .sidebar-content > .accordion { margin-left: 0; margin-right: 0; }
+.fpz-body > .bslib-sidebar-layout > .sidebar > .sidebar-content { padding-left: 0; padding-right: 0; }
+.fpz-sidebar .accordion { --bs-accordion-bg: #fff; }
+.fpz-sidebar .accordion-item { border: 1px solid var(--fpz-line); border-radius: 10px !important; margin-bottom: 8px; overflow: hidden; }
+.fpz-sidebar .accordion-button { font-weight: 600; padding: 8px 12px; font-size: .95rem; }
+.fpz-sidebar .accordion-body { padding: 4px 12px 10px; font-size: .88rem; }
+.fpz-sidebar .form-group { margin-bottom: 8px; }
+.fpz-sidebar .control-label, .fpz-sidebar .checkbox { margin-bottom: 2px; font-size: .84rem; }
+.fpz-sidebar .form-control, .fpz-sidebar .form-select, .fpz-sidebar .selectize-input, .fpz-sidebar .btn-file { font-size: .86rem; }
+.fpz-sidebar .form-control, .fpz-sidebar .form-select, .fpz-sidebar .btn-file { padding-top: 4px; padding-bottom: 4px; }
+.fpz-sidebar .shiny-file-input-progress:not([style*="visible"]) { display: none; }
+.fpz-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fpz-run-box { padding-top: 2px; }
+.fpz-sidebar .accordion-button:not(.collapsed) { background: #fff; color: var(--fpz-ink); box-shadow: none; }
+.fpz-step { display: inline-flex; align-items: center; gap: 10px; }
+.fpz-step-num {
+  width: 24px; height: 24px; border-radius: 50%; background: var(--fpz-navy); color: #fff;
+  font-size: .8rem; display: inline-flex; align-items: center; justify-content: center;
+}
+.fpz-help { font-size: .82rem; color: var(--fpz-muted); margin: 0; }
+.fpz-note {
+  font-size: .82rem; line-height: 1.4; border-radius: 8px; padding: 8px 10px; margin: 0 0 8px;
+  background: #EEF1F5; color: var(--fpz-ink);
+}
+.fpz-note-warn { background: #FFF6DB; border: 1px solid #F1D88A; color: #5B4300; }
+.fpz-run { font-weight: 600; padding: 10px; }
+.fpz-issues { margin: 6px 0 0; padding-left: 18px; font-size: .82rem; color: var(--fpz-ink); }
+.fpz-issues li { margin-bottom: 4px; }
+
+.fpz-exports { display: flex; flex-direction: column; gap: 2px; }
+.fpz-export {
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px; border-radius: 8px;
+  color: var(--fpz-ink) !important; text-decoration: none; font-size: .88rem;
+}
+.fpz-export:hover { background: var(--fpz-ground); }
+.fpz-ext { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .75rem; color: var(--fpz-muted); width: 44px; }
+
+/* KPI tiles */
+.fpz-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.fpz-kpi {
+  display: flex; align-items: center; gap: 12px; min-width: 0;
+  background: #fff; border: 1px solid var(--fpz-line); border-radius: 8px; padding: 6px 12px;
+}
+.fpz-kpi-value { font-family: "IBM Plex Mono", ui-monospace, monospace; font-weight: 500; font-size: 1.45rem; line-height: 1.2; }
+.fpz-kpi-text { flex: 1; min-width: 0; }
+.fpz-kpi-title { font-size: .68rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--fpz-muted); }
+.fpz-kpi-title, .fpz-kpi-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fpz-kpi-note { font-size: .76rem; color: var(--fpz-muted); }
+.fpz-kbar { display: flex; gap: 3px; margin-top: 5px; }
+.fpz-kbar span { height: 6px; border-radius: 3px; }
+
+/* Tabs and cards */
+.fpz-results > .nav-underline, .fpz-results > .tabbable > .nav-underline { margin: 2px 0 10px; border-bottom: 1px solid var(--fpz-line); gap: 1.5rem; }
+.nav-underline .nav-link { color: var(--fpz-muted); font-weight: 500; }
+.nav-underline .nav-link.active { color: var(--fpz-navy); font-weight: 600; }
+.fpz-tab .card { margin-bottom: 0; }
+.fpz-card-header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-weight: 600; background: #fff; }
+.fpz-card-header .fpz-help { font-weight: 400; }
+.fpz-header-control { margin-left: auto; }
+.fpz-header-control .form-group, .fpz-header-control .shiny-input-container { margin: 0; }
+.fpz-header-control .shiny-options-group { margin: 0; }
+.fpz-subhead { font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fpz-muted); padding: 6px 16px 0; }
+.fpz-empty-msg { padding: 24px; color: var(--fpz-muted); }
+
+/* Empty state */
+.fpz-empty { max-width: 760px; }
+.fpz-empty h2 { font-size: 1.35rem; font-weight: 700; }
+.fpz-empty ol { color: var(--fpz-ink); }
+
+/* FPZ key table */
+.fpz-key { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.fpz-key th { font-size: .75rem; font-weight: 600; color: var(--fpz-muted); text-align: left; padding: 4px 6px; white-space: nowrap; position: sticky; top: 0; background: #fff; z-index: 1; border-bottom: 1px solid var(--fpz-line); letter-spacing: .03em; }
+.fpz-key td { padding: 1px 6px; border-bottom: 1px solid #EEF1F5; vertical-align: middle; }
+.fpz-key td.num { text-align: right; font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.fpz-key th.num { text-align: right; }
+.fpz-key .form-group, .fpz-key .shiny-input-container { margin: 0; width: 100% !important; }
+.fpz-key input.form-control { border-color: transparent; background: transparent; font-size: .84rem; padding: 2px 6px; min-width: 90px; }
+.fpz-key input.form-control:hover { border-color: var(--fpz-line); }
+.fpz-key input.form-control:focus { border-color: #2C7FB8; background: #fff; }
+.fpz-key .colourpicker-input-container input { width: 28px !important; min-width: 28px; height: 22px; min-height: 0; border: 2px solid #fff !important; box-shadow: 0 0 0 1px #C9D2DE; border-radius: 6px; padding: 0; color: transparent !important; cursor: pointer; }
+
+/* Leaflet */
+.leaflet-popup-content { font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 13px; }
+.fpz-pop-title { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 6px; }
+.fpz-pop-swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.fpz-pop-grid { display: grid; grid-template-columns: auto auto; gap: 2px 14px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; color: #3A475A; }
+.fpz-pop-foot { margin-top: 6px; font-size: 12px; color: var(--fpz-muted); }
+.leaflet-control-layers { font-size: 13px; }
+.info.legend { font-size: 12px; line-height: 1.5; padding: 5px 8px; }
+
+.fpz-subhead-side { padding: 14px 0 2px; }
+.fpz-profile-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-weight: 400; }
+.fpz-profile-controls .shiny-input-container { margin: 0; }
+.fpz-profile-controls #trace_tol-label { font-size: .82rem; color: var(--fpz-muted); margin: 0 6px 0 0; }
+.fpz-profile-controls [data-display-if] .shiny-input-container { display: flex; align-items: center; }
+
+/* RStudio's own window can run an old browser engine that skips the newer CSS
+   bslib and Bootstrap rely on, so the essentials are repeated in plain CSS. */
+.fpz-tab .html-fill-container { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.fpz-tab .html-fill-container > * { flex: 0 0 auto; }
+.fpz-tab .html-fill-container > .html-fill-item { flex: 1 1 auto; min-height: 0; }
+.fpz-tab .tab-content > .tab-pane:not(.active) { display: none; }
+.fpz-body select:not(.selectized) {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2315233A' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  background-repeat: no-repeat; background-position: right .6rem center; background-size: 14px 11px;
+  padding-right: 1.9rem; text-overflow: ellipsis;
+}
+
+/* Fit to screen ---------------------------------------------------------------
+   Header, tiles and tabs take their natural height; the open tab fills what is
+   left, so the page itself never scrolls on a normal-sized screen. */
+.fpz-card-header { padding: 6px 12px; font-size: .92rem; flex-wrap: nowrap; min-height: 36px; }
+.fpz-card-title { white-space: nowrap; }
+.fpz-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.fpz-header-control { font-weight: 400; font-size: .82rem; }
+.fpz-header-control .shiny-options-group, .fpz-header-control .radio-inline { margin-bottom: 0; white-space: nowrap; }
+.fpz-header-control .form-control, .fpz-header-control .form-select { font-size: .82rem; padding-top: 2px; padding-bottom: 2px; }
+.fpz-profile-controls { flex-wrap: nowrap; gap: 12px; }
+.fpz-profile-controls #trace_tol { width: 72px; }
+.fpz-profile-controls #trace_tol-label { white-space: nowrap; }
+.fpz-dist-vars { padding: 6px 10px 0; flex: none; }
+.fpz-dist-vars .form-group { margin: 0; }
+.fpz-dist-vars .selectize-input { font-size: .8rem; padding: 2px 6px; min-height: 0; }
+.fpz-side .card-header { padding: 0 12px; min-height: 36px; }
+.fpz-side .nav-underline { margin: 0; border: 0; align-items: center; }
+.fpz-side .nav-underline .nav-link { padding: 6px 0; font-size: .92rem; }
+.fpz-side .bslib-navs-card-title { justify-content: flex-start; }
+.fpz-tab .html-fill-container > .fpz-k-plots { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: 3fr 2fr; grid-template-rows: minmax(0, 1fr); gap: 8px; }
+.fpz-stack-text { font-size: .84rem; }
+.fpz-stack-text table { margin: 0; font-size: .82rem; }
+#map { background: #E8ECEF; }
+.fpz-map-card #map { width: var(--map-side, 400px); height: var(--map-side, 400px) !important; flex: none; }
+.fpz-map-card[data-full-screen="true"] #map { width: 100%; height: auto !important; flex: 1 1 0; }
+
+@media (min-width: 992px) {
+  body { min-height: 0; }
+  body > .container-fluid { height: 100vh; min-height: 600px; display: flex; flex-direction: column; }
+  .fpz-header { flex: none; flex-wrap: nowrap; }
+  .fpz-body { flex: 1 1 0; min-height: 0; }
+  .fpz-body > .bslib-sidebar-layout { height: 100%; margin: 0; }
+  .fpz-body > .bslib-sidebar-layout > .sidebar { overflow-y: auto; }
+  .fpz-body > .bslib-sidebar-layout > .main { height: 100%; min-height: 0; overflow: hidden; padding-top: 0; padding-bottom: 2px; padding-right: 2px; }
+  .fpz-results { display: flex; flex-direction: column; gap: 8px; }
+  .fpz-kpis { flex: none; }
+  /* An explicit height, measured by www/fpz.js, rather than "100%": the
+     elements Shiny and bslib wrap around the tabs differ between versions, and
+     percentages collapse to nothing in some of them. */
+  .fpz-tab { height: calc(100vh - 170px); height: var(--tab-h, calc(100vh - 170px)); min-height: 420px; display: grid; gap: 12px; }
+  .fpz-tab .card { min-height: 0; min-width: 0; height: 100%; }
+  .fpz-tab .card-body, .fpz-tab .shiny-plot-output { min-height: 0; }
+
+  .fpz-overview { grid-template-columns: calc(var(--map-side, 400px) + 2px) minmax(0, 1fr); }
+  .fpz-tab .fpz-map-card { height: auto; align-self: start; }
+  .fpz-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+  .fpz-side > .card { flex: 1 1 0; height: auto; }
+  .fpz-side > .fpz-key-card { flex: 0 1 auto; max-height: 46%; }
+  .fpz-key-body { overflow-y: auto; }
+
+  .fpz-grid-2x2 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .fpz-diagnostics { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
+  .fpz-stack { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .fpz-stack > .card { flex: 1 1 0; height: auto; }
+  .fpz-stack-text > .card { flex: 0 1 auto; }
+}
+
+@media (max-width: 991.98px) {
+  .fpz-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 8px; }
+  .fpz-tab, .fpz-side, .fpz-stack { display: flex; flex-direction: column; gap: 12px; }
+  .fpz-tab .html-fill-container > .shiny-plot-output, .fpz-tab .shiny-plot-output { min-height: 280px !important; }
+  .fpz-tab .html-fill-container > .fpz-k-plots { min-height: 290px; }
+  .fpz-card-header, .fpz-profile-controls { flex-wrap: wrap; }
+}
+
+/* Header on one line */
+.fpz-header .btn-fpz-gold { padding: 7px 16px; font-size: .9rem; white-space: nowrap; }
+.fpz-header-link, .fpz-title, .fpz-subtitle, .fpz-chip-file { white-space: nowrap; }
+.fpz-header > div, .fpz-header > span { flex: none; }
+.fpz-header > #dataset_chip { flex: 0 1 auto; min-width: 0; }
+.fpz-chip { max-width: 100%; }
+.fpz-chip-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@media (max-width: 1450px) { .fpz-chip-meta { display: none; } }
+
+.fpz-results .nav-underline > li > a, .fpz-results .nav-underline .nav-link { padding-top: 4px; padding-bottom: 6px; }
+.fpz-side .fpz-hint { font-weight: 400; }
+.fpz-header-control .shiny-options-group { display: flex; gap: 12px; }
+.fpz-header-control .shiny-options-group .radio-inline, .fpz-header-control .shiny-options-group .form-check { margin: 0; }
+.fpz-key td { white-space: nowrap; }
+.fpz-key td:nth-child(2) { width: 40%; }
+.fpz-stack-text td:first-child { white-space: nowrap; color: var(--fpz-muted); }
+.fpz-stack-text .card-body { overflow-y: auto; }
+.fpz-dist-vars { padding: 0; }
+
+/* Data table */
+#table { font-size: .82rem; }
+#table table.dataTable tbody td { padding: 3px 8px; }
+#table table.dataTable thead th { padding: 4px 18px 4px 8px; }
+#table thead .form-control { font-size: .78rem; padding: 1px 6px; min-height: 0; height: 26px; }
+#table .dataTables_filter { margin-bottom: 4px; }
+
+/* Map credits on one line (full text on hover), clear of the legend */
+#map .leaflet-control-attribution {
+  font-size: 9px; max-width: var(--map-side, 100%);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#map .leaflet-control-attribution:hover { white-space: normal; }
+#map .leaflet-bottom.leaflet-left { margin-bottom: 8px; }
+
+/* Room for the sidebar's collapse button without a tall gap */
+.fpz-body > .bslib-sidebar-layout > .sidebar > .sidebar-content { padding-top: 34px; padding-bottom: 0; gap: 4px; }
+.fpz-body > .bslib-sidebar-layout > .collapse-toggle { top: 0; margin-top: 0; }
+
+/* Slightly smaller type on short laptop screens */
+@media (min-width: 992px) and (max-height: 760px) {
+  html { font-size: 14px; }
+  .fpz-sidebar .accordion-item { margin-bottom: 6px; }
+  .fpz-sidebar .accordion-button { padding: 5px 12px; }
+  .fpz-sidebar .accordion-body { padding: 2px 12px 6px; }
+  .fpz-sidebar .form-group { margin-bottom: 5px; }
+  .fpz-sidebar .selectize-input { min-height: 0; padding: 3px 8px; }
+  .fpz-sidebar .fpz-run { padding: 7px; }
+  .fpz-body > .bslib-sidebar-layout > .sidebar > .sidebar-content { padding-top: 30px; }
+}
+
+.fpz-sidebar .accordion { margin-bottom: 0; }
+.fpz-sidebar .selectize-input input::placeholder { font-size: .86rem; }
+.fpz-run-box { margin-top: 4px; }
+.fpz-run.fpz-stale { background: var(--fpz-gold); border-color: var(--fpz-gold); color: var(--fpz-navy); }
+
+/* Full-screen cards fill the window whatever their size in the page */
+.fpz-tab .card[data-full-screen="true"] { height: auto; max-height: none; align-self: stretch; }
+
+/* Plots stay put. bslib cards show scrollbars as soon as something inside is a
+   pixel too big, which a plot is for a moment whenever it is redrawn; the bars
+   then shrink the plot, it is redrawn, the bars go, and so on. So: no
+   scrollbars around plots and the map, and a plot's size comes only from its
+   card, never from the image inside. */
+.fpz-tab .card, .fpz-tab .card-body, .fpz-tab .tab-content, .fpz-tab .tab-pane { overflow: hidden; }
+.fpz-tab .html-fill-container > .shiny-plot-output,
+.fpz-k-plots > .shiny-plot-output { flex: 1 1 0; min-height: 0; min-width: 0; overflow: hidden; }
+.fpz-tab .shiny-plot-output > img { display: block; max-width: 100%; max-height: 100%; }
+
+/* Text and tables may still scroll when they really do not fit. */
+.fpz-tab .fpz-key-card .fpz-key-body, .fpz-tab .fpz-stack-text .card-body, .fpz-tab.fpz-data .card-body { overflow: auto; }
+.fpz-tab.fpz-data .card-body { overflow-x: hidden; }   /* the table scrolls sideways itself */
+
+/* Hold the tiles' height before their numbers arrive, so nothing shifts. */
+.fpz-kpi { min-height: 3.1rem; }
