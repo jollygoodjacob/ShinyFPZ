@@ -134,11 +134,11 @@ segments and stops at 30,000.
 | PRE      | Precipitation                  |
 | GEO      | Geology class                  |
 | VW       | Valley width                   |
-| VFW      | Valley floor width             |
-| RAT      | Valley width ratio (VW / VFW)  |
+| VBW      | Valley bottom width             |
+| RAT      | Valley width ratio (VW / VBW)  |
 | LVS, RVS | Left and right valley slope    |
 | MVS      | Mean valley slope (LVS, RVS)   |
-| DVS      | Down-valley slope              |
+| DVS      | Down valley slope              |
 | SIN      | Channel sinuosity              |
 
 Line segments and points are both supported. The only required fields
