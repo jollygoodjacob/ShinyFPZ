@@ -160,8 +160,8 @@ Common names are pre-selected when found, and either can be set to
 rivers; the downstream trace needs only line geometry drawn in the
 direction of flow (as in NHDPlus and HydroRIVERS).
 
-The example dataset (`example_data/RR_FPZs_5km_v1.4.2.zip`) is the Russian
-River network, California, at 5 km segment spacing (OpenRES v1.4.2).
+The example dataset (`example_data/RR_FPZs_5km_v1.5.0.zip`) is the Russian
+River network, California, at 5 km segment spacing (OpenRES v1.5.0).
 
 ------------------------------------------------------------------------
 
