@@ -91,6 +91,13 @@ app_sidebar <- function() {
         shiny::uiOutput("vars_note"),
         shiny::selectInput("geo_var", "Categorical variable (geology)", choices = c("None" = ""),
                            selectize = FALSE),
+        shiny::conditionalPanel(
+          "input.geo_var != ''",
+          title = paste("1 counts geology like any other variable (the standard Gower coefficient).",
+                        "Lower it if geology alone decides the first split."),
+          shiny::sliderInput("geo_weight", "Weight of the categorical variable",
+                             min = 0, max = 1, value = 1, step = 0.1, ticks = FALSE)
+        ),
         shiny::checkboxInput("drop_na", "Drop segments with missing values", value = TRUE),
         shiny::uiOutput("na_note"),
         shiny::selectInput("exclude_field", "Leave out segments where", choices = c("Nothing" = ""),
@@ -106,7 +113,13 @@ app_sidebar <- function() {
       bslib::accordion_panel(
         title = step_title(3, "Classification"),
         value = "classify",
-        shiny::p(class = "fpz-help", "Ward clustering on Gower distance."),
+        shiny::div(
+          title = paste("Both use Gower distance and both appear in published FPZ studies.",
+                        "Ward tends to give FPZs of similar size; flexible UPGMA can give one large",
+                        "FPZ and several small, distinct ones. Changing it needs a new run."),
+          shiny::radioButtons("linkage", "Clustering method",
+                              stats::setNames(names(LINKAGES), LINKAGES), inline = TRUE)
+        ),
         shiny::radioButtons("method", "Choose the number of FPZs by",
                             c("Setting k" = "k", "Cutting the tree" = "height"), inline = TRUE),
         shiny::conditionalPanel(
@@ -119,7 +132,7 @@ app_sidebar <- function() {
           shiny::sliderInput("cut_prop", "Cut at proportion of tree height",
                              min = 0.01, max = 1, value = 0.2, step = 0.01)
         ),
-        shiny::sliderInput("k_range", "Range of k for the silhouette curve",
+        shiny::sliderInput("k_range", "Range of k to compare",
                            min = 2, max = 30, value = c(2, 12), step = 1, ticks = FALSE)
       ),
       bslib::accordion_panel(
@@ -224,6 +237,7 @@ results_panel <- function() {
       id = "tabs",
       bslib::nav_panel("Overview", overview_tab()),
       bslib::nav_panel("FPZ profiles", profiles_tab()),
+      bslib::nav_panel("Network structure", structure_tab()),
       bslib::nav_panel("Diagnostics", diagnostics_tab()),
       bslib::nav_panel("Data table", data_tab())
     )
@@ -257,11 +271,22 @@ overview_tab <- function() {
             shiny::plotOutput("sil_by_fpz", height = "100%")
           )
         ),
+        bslib::nav_panel(
+          "Stability",
+          shiny::div(
+            class = "fpz-k-plots",
+            shiny::plotOutput("stab_k", height = "100%", click = "stab_click"),
+            shiny::plotOutput("stab_fpz", height = "100%")
+          )
+        ),
         bslib::nav_spacer(),
         bslib::nav_item(shiny::span(class = "fpz-help fpz-hint", shiny::textOutput("side_hint", inline = TRUE)))
       ),
       fpz_card(
         "FPZ key", "Names and colours carry into the map, plots and exports.",
+        controls = shiny::actionLink("suggest_names", "Suggest names",
+                                     title = paste("Upland or lowland from elevation, and valley form from valley width,",
+                                                   "valley bottom width and their ratio. Edit as you like.")),
         bslib::card_body(padding = 0, class = "fpz-key-body", shiny::uiOutput("fpz_key")),
         class = "fpz-key-card"
       )
@@ -318,6 +343,21 @@ profiles_tab <- function() {
   )
 }
 
+structure_tab <- function() {
+  shiny::div(
+    class = "fpz-tab fpz-grid-2x2",
+    fpz_card("Length and patches of each FPZ",
+             "A patch is a run of touching segments of the same FPZ.",
+             bslib::card_body(padding = 0, class = "fpz-key-body fpz-structure-body", shiny::uiOutput("structure_table"))),
+    fpz_card("Patch lengths", "Each point is one patch; the bar is the median.",
+             fill_plot("patch_lengths")),
+    fpz_card("Which FPZs meet", "Pairs of touching segments that belong to different FPZs.",
+             fill_plot("contacts")),
+    fpz_card("What separates the FPZs", "The wider the gap, the more the variable separates FPZs.",
+             fill_plot("separation"))
+  )
+}
+
 diagnostics_tab <- function() {
   shiny::div(
     class = "fpz-tab fpz-diagnostics",
@@ -357,19 +397,34 @@ help_modal <- function() {
     shiny::tags$ul(
       shiny::tags$li("Distances between segments use Gower's coefficient, which handles numeric",
                      "and categorical variables together and rescales each numeric variable by its range."),
-      shiny::tags$li("Segments are grouped with Ward's hierarchical clustering (ward.D2)."),
+      shiny::tags$li("Segments are grouped by hierarchical clustering with Ward's method (ward.D2) or flexible",
+                     sprintf("UPGMA (beta = %s). FPZ studies have used both. Ward tends to give FPZs of similar", FLEXIBLE_BETA),
+                     "size; flexible UPGMA can give one large FPZ and several small, distinct ones. Compare them",
+                     "with the Stability tab, the map and what you know of the river."),
       shiny::tags$li("The silhouette curve shows how well separated the FPZs are for each k.",
-                     "Values above 0.5 indicate reasonable structure, below 0.25 little structure.",
+                     "ShinyFPZ calls a mean above 0.5 strong, above 0.25 reasonable, above 0.1 weak, and",
+                     "anything lower no substantial clusters. Segments below 0 are borderline: on average",
+                     "they are closer to another FPZ than to their own.",
                      "A strong categorical variable such as geology can dominate the first split,",
                      "so look for a plateau or elbow as well as the maximum."),
       shiny::tags$li("FPZs are numbered from the highest to the lowest median elevation (ELE)."),
       shiny::tags$li("The biplot uses FAMD when a categorical variable is included (PCA otherwise),",
-                     "so geology classes appear as points rather than numeric codes.")
+                     "so geology classes appear as points rather than numeric codes."),
+      shiny::tags$li("Dissimilarity explained is the share of the total (squared) Gower distance that lies",
+                     "between FPZs. A common rule is to take the smallest k after which the curve flattens."),
+      shiny::tags$li("Stability repeats the classification on 30 random 90% subsamples. Agreement near 1 means",
+                     "the FPZs barely change; an FPZ recovered with a Jaccard value above 0.75 is stable, and",
+                     "one below 0.6 should not be relied on."),
+      shiny::tags$li("ANOSIM R compares distances within and between FPZs (1 = complete separation). It has no",
+                     "p-value here, because the FPZs were made from the same distances.")
     ),
     shiny::h5("OpenRES variables"),
-    shiny::p("ELE elevation · PRE precipitation · GEO geology · VW valley width · VFW valley floor width ·",
+    shiny::p("ELE elevation · PRE precipitation · GEO geology · VW valley width · VBW valley bottom width ·",
              "RAT valley width ratio · LVS / RVS left and right valley slope · MVS mean valley slope ·",
-             "DVS down-valley slope · SIN sinuosity."),
+             "DVS down-valley slope · SIN sinuosity. Optional channel belt tools add CBW channel belt width ·",
+             "LCS / RCS left and right channel belt sinuosity · CBS mean channel belt sinuosity. Widths and",
+             "elevation are in metres and slopes in percent. VBW was called VFW before OpenRES 1.5.0;",
+             "older files are renamed when they load."),
     shiny::h5("Stream network fields"),
     shiny::p("Only the OpenRES variables are required. River ID and name fields depend on the stream",
              "network used in OpenRES (for example GNIS_ID and GNIS_Name in NHDPlus) and are optional:",

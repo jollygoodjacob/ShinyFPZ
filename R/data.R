@@ -3,11 +3,19 @@
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
 # Variables written by the OpenRES QGIS plugin.
-OPENRES_VARS <- c("ELE", "PRE", "GEO", "VFW", "VW", "RAT", "LVS", "RVS", "MVS", "DVS", "SIN")
+OPENRES_VARS <- c("ELE", "PRE", "GEO", "VW", "VBW", "RAT", "LVS", "RVS", "MVS", "DVS", "SIN",
+                  "CBW", "LCS", "RCS", "CBS")
+
+# Written only by the optional channel belt tools ([6] and [7]) in OpenRES.
+OPTIONAL_VARS <- c("CBW", "LCS", "RCS", "CBS")
+
+# Names used by earlier OpenRES versions (old name = current name).
+RENAMED_VARS <- c(VFW = "VBW")
 
 # Numeric variables selected by default for clustering (MVS is the mean of
-# LVS and RVS, so it is left out to avoid counting valley slope twice).
-DEFAULT_VARS <- c("ELE", "PRE", "VW", "VFW", "RAT", "RVS", "LVS", "DVS", "SIN")
+# LVS and RVS, so it is left out to avoid counting valley slope twice). The
+# channel belt variables are used when present; CBS is the mean of LCS and RCS.
+DEFAULT_VARS <- c("ELE", "PRE", "VW", "VBW", "RAT", "RVS", "LVS", "DVS", "SIN", "CBW", "CBS")
 
 # Category labels that the shapefile format cuts to 10 characters.
 TRUNCATED_LABELS <- c("Non-Alluvi" = "Non-alluvial")
@@ -15,6 +23,7 @@ TRUNCATED_LABELS <- c("Non-Alluvi" = "Non-alluvial")
 # Above this many segments the Gower distance matrix becomes very large.
 WARN_SEGMENTS <- 10000
 MAX_SEGMENTS  <- 30000
+MAX_SEGMENTS_FLEXIBLE <- 10000  # flexible UPGMA needs the full square matrix
 
 #' Read an OpenRES layer from a zipped shapefile, GeoPackage or GeoJSON.
 #'
@@ -56,6 +65,15 @@ clean_openres <- function(x, name = "data") {
   if (nrow(x) == 0) stop("The layer has no features.", call. = FALSE)
   if (is.na(sf::st_crs(x))) {
     stop("The layer has no coordinate reference system (.prj file missing?).", call. = FALSE)
+  }
+
+  # Older OpenRES outputs: bring variable names up to date.
+  for (old in names(RENAMED_VARS)) {
+    new <- RENAMED_VARS[[old]]
+    if (old %in% names(x) && !new %in% names(x)) {
+      names(x)[names(x) == old] <- new
+      issues <- c(issues, sprintf("%s was renamed to %s, its name since OpenRES 1.5.0.", old, new))
+    }
   }
 
   # Stable row id, so results can always be joined back to the original layer.
@@ -126,6 +144,18 @@ clean_openres <- function(x, name = "data") {
                                 paste(sprintf("%s %d", names(n_na), as.integer(n_na)), collapse = ", ")))
   }
 
+  # Gower divides each variable by its range, so a few extreme values can leave
+  # a variable with little say in the classification.
+  squeezed <- num_vars[vapply(num_vars, function(col) is_squeezed(x[[col]]), logical(1))]
+  if (length(squeezed) > 0) {
+    issues <- c(issues, sprintf(
+      "Extreme values: 99%% of segments fall in the lower third of the range of %s. Check the largest values in OpenRES; Gower distance scales by the range, so %s little weight.",
+      paste(sprintf("%s (largest %s)", squeezed,
+                    vapply(squeezed, function(col) format(signif(max(x[[col]], na.rm = TRUE), 4)), character(1))),
+            collapse = ", "),
+      if (length(squeezed) == 1) "it carries" else "they carry"))
+  }
+
   missing_vars <- setdiff(OPENRES_VARS, attr_cols)
   if (length(missing_vars) == length(OPENRES_VARS)) {
     issues <- c(issues, "No OpenRES variables (ELE, PRE, VW ...) were found. Is this an OpenRES output?")
@@ -139,6 +169,13 @@ clean_openres <- function(x, name = "data") {
   }
 
   list(sf = x, issues = issues, geom = geom, name = name)
+}
+
+#' TRUE when 99% of the values sit in the lowest third of the range.
+is_squeezed <- function(v) {
+  v <- v[!is.na(v)]
+  if (!is.numeric(v) || length(v) < 100 || diff(range(v)) == 0) return(FALSE)
+  unname(stats::quantile(v, 0.99) - min(v)) / diff(range(v)) < 1 / 3
 }
 
 #' Names of the numeric attribute columns that could be clustered.

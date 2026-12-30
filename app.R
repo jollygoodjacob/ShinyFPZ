@@ -26,6 +26,12 @@ library(leaflet)
 APP_VERSION <- "2.0.0"
 EXAMPLE_FILE <- "example_data/RR_FPZs_5km_v1.5.0.zip"
 
+# Starting number of FPZs and range of k to compare.
+DEFAULT_K         <- 5L
+DEFAULT_K_RANGE   <- c(2L, 12L)
+EXAMPLE_K         <- 3L          # for the Russian River example
+EXAMPLE_K_RANGE   <- c(2L, 7L)
+
 # Allow large OpenRES networks to be uploaded (default limit is 5 MB).
 options(shiny.maxRequestSize = 1024^3)
 
@@ -51,14 +57,16 @@ server <- function(input, output, session) {
     list(
       vars = sort(vars),
       geo_var = if ("GEO" %in% cats) "GEO" else "",
+      geo_weight = 1,
+      linkage = "ward",
       drop_na = TRUE,
       exclude_field = "",
       exclude_values = character(),
-      k_range = c(2L, 12L)
+      k_range = DEFAULT_K_RANGE
     )
   }
 
-  load_data <- function(path, name, run_now = FALSE) {
+  load_data <- function(path, name, run_now = FALSE, k = DEFAULT_K, k_range = DEFAULT_K_RANGE) {
     res <- tryCatch(
       read_openres(path, name),
       error = function(e) {
@@ -75,10 +83,15 @@ server <- function(input, output, session) {
     num <- numeric_columns(res$sf)
     cats <- categorical_columns(res$sf)
     s <- default_settings(res$sf)
+    s$k_range <- k_range
     updateSelectizeInput(session, "vars", choices = num, selected = s$vars)
     updateSelectInput(session, "geo_var", choices = c("None" = "", cats), selected = s$geo_var)
+    updateSliderInput(session, "geo_weight", value = 1)
     updateCheckboxInput(session, "drop_na", value = TRUE)
+    updateRadioButtons(session, "linkage", selected = "ward")
     updateSliderInput(session, "k_range", value = s$k_range)
+    updateRadioButtons(session, "method", selected = "k")
+    updateNumericInput(session, "k", value = k)
 
     # Optional stream network fields: pre-filled with a guess, always editable.
     net_fields <- network_field_choices(res$sf)
@@ -106,7 +119,8 @@ server <- function(input, output, session) {
       showNotification("The example dataset is missing from example_data/.", type = "error")
       return()
     }
-    load_data(EXAMPLE_FILE, basename(EXAMPLE_FILE), run_now = TRUE)
+    load_data(EXAMPLE_FILE, basename(EXAMPLE_FILE), run_now = TRUE,
+              k = EXAMPLE_K, k_range = EXAMPLE_K_RANGE)
   }
   observeEvent(input$load_example, load_example())
   observeEvent(input$load_example2, load_example())
@@ -145,6 +159,8 @@ server <- function(input, output, session) {
     list(
       vars = sort(input$vars %||% character()),
       geo_var = input$geo_var %||% "",
+      geo_weight = if (nzchar(input$geo_var %||% "")) as.numeric(input$geo_weight %||% 1) else 1,
+      linkage = input$linkage %||% "ward",
       drop_na = isTRUE(input$drop_na),
       exclude_field = if (length(input$exclude_values) && nzchar(input$exclude_field %||% "")) {
         input$exclude_field
@@ -164,6 +180,9 @@ server <- function(input, output, session) {
     if ("MVS" %in% v && any(c("LVS", "RVS") %in% v)) {
       div(class = "fpz-note fpz-note-warn",
           "MVS is the mean of LVS and RVS, so using them together counts valley slope twice.")
+    } else if ("CBS" %in% v && any(c("LCS", "RCS") %in% v)) {
+      div(class = "fpz-note fpz-note-warn",
+          "CBS is the mean of LCS and RCS, so using them together counts belt sinuosity twice.")
     }
   })
 
@@ -228,7 +247,8 @@ server <- function(input, output, session) {
         prep <- prepare_fpz_data(d$sf, s$vars, s$geo_var, s$drop_na,
                                  s$exclude_field, s$exclude_values)
         base <- run_fpz_base(prep, s$k_range,
-                             progress = function(v, detail) setProgress(v, detail = detail))
+                             progress = function(v, detail) setProgress(v, detail = detail),
+                             geo_weight = s$geo_weight, linkage = s$linkage)
         setProgress(0.97, detail = "Ordination")
         ord <- run_ordination(prep$X)
         list(prep = prep, base = base, ord = ord, settings = s, time = Sys.time())
@@ -289,15 +309,74 @@ server <- function(input, output, session) {
     updateNumericInput(session, "k", value = rv$results$base$best_k)
   })
 
-  observeEvent(input$sil_click, {
+  pick_k <- function(click) {
     r <- rv$results
-    req(r)
-    k <- round(input$sil_click$x)
+    req(r, click$x)
+    k <- round(click$x)
     if (k %in% r$base$sil_df$k) {
       updateRadioButtons(session, "method", selected = "k")
       updateNumericInput(session, "k", value = k)
     }
+  }
+  observeEvent(input$sil_click, pick_k(input$sil_click))
+  observeEvent(input$stab_click, pick_k(input$stab_click))
+
+  observeEvent(input$suggest_names, {
+    r <- rv$results
+    req(r)
+    cu <- fpz_cut()
+    nm <- suggest_names(r$prep$X, cu$fpz, cu$k)
+    for (i in seq_len(cu$k)) {
+      updateTextInput(session, paste0(key_prefix(), "name_", i), value = nm[i])
+    }
   })
+
+  # Stability: run once per classification, the first time its tab is opened.
+  stab_run <- reactiveVal(NULL)
+  observe({
+    r <- rv$results
+    req(r, identical(input$side_tabs, "Stability"), identical(input$tabs, "Overview"))
+    done <- isolate(stab_run())
+    if (identical(done$run_id, r$run_id) || r$base$n > MAX_STABILITY_SEGMENTS) return()
+    s <- withProgress(message = "Checking stability", value = 0, tryCatch(
+      run_stability(r$prep$X, r$base$weights, r$base$sil_df$k,
+                    progress = function(v, d) setProgress(v, detail = d),
+                    linkage = r$base$linkage),
+      error = function(e) {
+        showNotification(conditionMessage(e), type = "error", duration = 12)
+        NULL
+      }))
+    stab_run(list(run_id = r$run_id, stab = s, by_k = if (!is.null(s)) stability_by_k(s, r$base$hc)))
+  })
+  stability <- reactive({
+    r <- rv$results
+    req(r)
+    validate(need(r$base$n <= MAX_STABILITY_SEGMENTS, sprintf(
+      "The stability check runs on networks of up to %s segments.",
+      format(MAX_STABILITY_SEGMENTS, big.mark = ","))))
+    s <- stab_run()
+    req(s, identical(s$run_id, r$run_id), s$stab)
+    s
+  })
+  stab_k_obj <- reactive(plot_stability_by_k(stability()$by_k, fpz_cut()$k))
+  output$stab_k <- renderPlot(on_screen(stab_k_obj(), "stab_k"), res = 96)
+  fpz_jaccard <- reactive(stability_by_fpz(stability()$stab, fpz_cut()$fpz, fpz_cut()$k))
+  stab_fpz_obj <- reactive({
+    j <- fpz_jaccard()
+    validate(need(!is.null(j), "This k is outside the range compared in step 3."))
+    plot_stability_by_fpz(j, fpz_style()$labels, fpz_style()$colors)
+  })
+  output$stab_fpz <- renderPlot(on_screen(number_long_names(stab_fpz_obj(), fpz_style()$labels), "stab_fpz"), res = 96)
+  # For exports and settings: NULL until the check has been run.
+  stability_or_null <- function() {
+    s <- stab_run()
+    if (is.null(s) || !identical(s$run_id, rv$results$run_id) || is.null(s$stab)) return(NULL)
+    j <- fpz_jaccard()
+    i <- match(fpz_cut()$k, s$by_k$k)
+    list(subsamples = s$stab$reps, share_of_segments = s$stab$share,
+         adjusted_rand_median = if (is.na(i)) NULL else round(s$by_k$median[i], 4),
+         jaccard_by_fpz = if (is.null(j)) NULL else round(j, 4))
+  }
 
   # Plot size on screen -------------------------------------------------------
 
@@ -381,7 +460,7 @@ server <- function(input, output, session) {
         tags$td(class = "num", format(sm$segments[i], big.mark = ",")),
         tags$td(class = "num", sprintf("%.1f%%", 100 * sm$share[i])),
         tags$td(class = "num", sprintf("%.2f", sm$mean_silhouette[i])),
-        tags$td(class = "num", sm$poorly_fit[i]),
+        tags$td(class = "num", sm$borderline[i]),
         if (!is.null(main_cat)) tags$td(main_cat[i])
       )
     })
@@ -391,7 +470,7 @@ server <- function(input, output, session) {
           tags$thead(tags$tr(
             tags$th(""), tags$th("Name"), tags$th(class = "num", "Segments"),
             tags$th(class = "num", "Share"), tags$th(class = "num", title = "Mean silhouette width", "Silhouette"),
-            tags$th(class = "num", title = "Segments with silhouette below 0", "Poorly fit"),
+            tags$th(class = "num", title = "Segments with a silhouette below 0: on average closer to another FPZ than to their own", "Borderline"),
             if (!is.null(main_cat)) tags$th(paste("Main", geo))
           )),
           tags$tbody(rows)
@@ -424,10 +503,9 @@ server <- function(input, output, session) {
   output$vb_sil <- renderText(sprintf("%.2f", fpz_cut()$avg_sil))
   output$vb_sil_note <- renderText({
     cu <- fpz_cut()
-    s <- cu$avg_sil
-    label <- if (s > 0.7) "Strong separation" else if (s > 0.5) "Reasonable separation" else
-      if (s > 0.25) "Weak separation" else "FPZs overlap"
-    sprintf("%s · %d below 0", label, sum(cu$sil_width < 0))
+    # The tile is narrow, and its title already says what is measured.
+    sprintf("%s · %d borderline", sub(" separation", "", separation_label(cu$avg_sil)),
+            sum(cu$sil_width < 0))
   })
   output$vb_var <- renderText({
     req(rv$results)
@@ -513,7 +591,7 @@ server <- function(input, output, session) {
                              layerId = ~as.character(.fpz_id), popup = ~popup, group = "FPZs",
                              highlightOptions = highlightOptions(weight = 7, bringToFront = TRUE))
       if (nrow(bad)) m <- m |> addPolylines(data = bad, color = APP_COLORS$ink, weight = 1.6,
-                                             opacity = 1, dashArray = "4 6", group = "Poorly fit (silhouette < 0)",
+                                             opacity = 1, dashArray = "4 6", group = "Borderline (silhouette < 0)",
                                              options = pathOptions(interactive = FALSE))
     } else {
       if (nrow(todo)) m <- m |> addCircleMarkers(data = todo, radius = 4, color = "white", weight = 1,
@@ -524,11 +602,11 @@ server <- function(input, output, session) {
                                  layerId = ~as.character(.fpz_id), popup = ~popup, group = "FPZs")
       if (nrow(bad)) m <- m |> addCircleMarkers(data = bad, radius = 9, color = APP_COLORS$ink, weight = 1.6,
                                                  dashArray = "3 3", fill = FALSE,
-                                                 group = "Poorly fit (silhouette < 0)",
+                                                 group = "Borderline (silhouette < 0)",
                                                  options = pathOptions(interactive = FALSE))
     }
 
-    overlays <- c("FPZs", if (nrow(bad)) "Poorly fit (silhouette < 0)", if (nrow(todo)) "Not classified")
+    overlays <- c("FPZs", if (nrow(bad)) "Borderline (silhouette < 0)", if (nrow(todo)) "Not classified")
     # The first base group is the one shown, so keep the basemap the user picked.
     basemaps <- c("Topo", "Imagery", "Light")
     current <- intersect(isolate(input$map_groups), basemaps)
@@ -615,6 +693,7 @@ server <- function(input, output, session) {
 
   output$side_hint <- renderText({
     if (identical(input$side_tabs, "How many FPZs?")) "Click a point to set k." else
+      if (identical(input$side_tabs, "Stability")) "Same FPZs in random 90% subsamples?" else
       "Click a point to find it on the map."
   })
 
@@ -643,7 +722,7 @@ server <- function(input, output, session) {
   output$sil_curve <- renderPlot(on_screen(sil_curve_obj(), "sil_curve"), res = 96)
 
   sil_by_fpz_obj <- reactive(plot_silhouette_by_fpz(summary_df(), fpz_style()$colors))
-  output$sil_by_fpz <- renderPlot(on_screen(sil_by_fpz_obj(), "sil_by_fpz"), res = 96)
+  output$sil_by_fpz <- renderPlot(on_screen(number_long_names(sil_by_fpz_obj(), fpz_style()$labels), "sil_by_fpz"), res = 96)
 
   sil_detail_obj <- reactive({
     cu <- fpz_cut()
@@ -804,6 +883,88 @@ server <- function(input, output, session) {
     on_screen(p, "distributions")
   }, res = 96)
 
+  # Network structure -----------------------------------------------------------
+
+  links <- reactive({
+    d <- rv$data
+    req(d)
+    network_links(d$sf, d$geom)
+  })
+  structure_now <- reactive({
+    r <- rv$results
+    req(r)
+    fpz_structure(links(), r$prep$ids, fpz_cut()$fpz, fpz_style()$labels)
+  })
+  need_lines <- function() {
+    validate(need(!is.null(structure_now()), paste(
+      "This needs line segments. Join the FPZs to the OpenRES stream output by t_ID,",
+      "or upload the line layer.")))
+  }
+
+  output$structure_table <- renderUI({
+    need_lines()
+    s <- structure_now()
+    st <- fpz_style()
+    num <- function(v, digits = 1) ifelse(is.na(v), "–", format(round(v, digits), nsmall = digits, big.mark = ",", trim = TRUE))
+    t <- s$table
+    n <- s$network
+    div(class = "fpz-key-wrap",
+        tags$table(
+          class = "fpz-key fpz-structure",
+          tags$thead(tags$tr(
+            tags$th("FPZ"),
+            Map(function(h, tip) tags$th(class = "num", span(class = "fpz-tip", title = tip, h)),
+                names(STRUCTURE_COLUMNS), STRUCTURE_COLUMNS, USE.NAMES = FALSE))),
+          tags$tbody(
+            lapply(seq_len(nrow(t)), function(i) tags$tr(
+              tags$td(span(class = "fpz-pop-swatch", style = paste0("background:", st$colors[i])), t$name[i]),
+              tags$td(class = "num", num(t$length_km[i])),
+              tags$td(class = "num", paste0(num(100 * t$length_share[i]), "%")),
+              tags$td(class = "num", t$patches[i]),
+              tags$td(class = "num", num(t$mean_patch_km[i])),
+              tags$td(class = "num", num(t$longest_patch_km[i])),
+              tags$td(class = "num", num(t$patch_diversity[i], 2)),
+              tags$td(class = "num", num(t$patch_evenness[i], 2)))))),
+        p(class = "fpz-help", style = "padding:6px 10px;margin:0", sprintf(
+          "Whole network: %s km in %s patches. ",
+          num(n[["km"]], 0), format(n[["patches"]], big.mark = ",")),
+          span(class = "fpz-tip", title = STRUCTURE_NETWORK_TIP, sprintf(
+            "FPZ diversity (H') %.2f, evenness %.2f", n[["H"]], n[["evenness"]]))))
+  })
+
+  patch_obj <- reactive({
+    need_lines()
+    plot_patch_lengths(structure_now()$patches, fpz_style()$labels, fpz_style()$colors)
+  })
+  output$patch_lengths <- renderPlot(on_screen(patch_obj(), "patch_lengths"), res = 96)
+  contacts_obj <- reactive({
+    need_lines()
+    plot_contacts(structure_now()$contacts, fpz_style()$labels,
+                  text_size = if (fpz_cut()$k > 12) 2.2 else 3.6)
+  })
+  output$contacts <- renderPlot(on_screen(contacts_obj(), "contacts"), res = 96)
+
+  separation <- reactive({
+    r <- rv$results
+    req(r)
+    variable_separation(r$prep$X, fpz_cut()$fpz, r$base$weights)
+  })
+  separation_obj <- reactive(plot_separation(separation()))
+  output$separation <- renderPlot(on_screen(separation_obj(), "separation"), res = 96)
+
+  anosim_now <- reactive({
+    req(rv$results)
+    anosim_r(rv$results$base$ranks, fpz_cut()$fpz)
+  })
+  explained_now <- reactive({
+    req(rv$results)
+    with(rv$results$base, {
+      k <- fpz_cut()$k
+      i <- match(k, sil_df$k)
+      if (is.na(i)) explained_by_k(hc, k, d, linkage) else sil_df$explained[i]
+    })
+  })
+
   # Diagnostics ------------------------------------------------------------------
 
   dendrogram_fun <- reactive({
@@ -846,6 +1007,7 @@ server <- function(input, output, session) {
       crs = sf::st_crs(rv$data$sf)$Name %||% NA,
       variables = r$settings$vars,
       categorical_variable = if (nzchar(r$settings$geo_var)) r$settings$geo_var else NULL,
+      categorical_weight = if (nzchar(r$settings$geo_var)) r$settings$geo_weight else NULL,
       drop_missing = r$settings$drop_na,
       leave_out = if (length(r$settings$exclude_values)) {
         list(field = r$settings$exclude_field, values = r$settings$exclude_values)
@@ -853,12 +1015,15 @@ server <- function(input, output, session) {
       river_id_field = if (nzchar(input$river_id_field %||% "")) input$river_id_field else NULL,
       river_name_field = if (nzchar(input$river_name_field %||% "")) input$river_name_field else NULL,
       distance = "Gower (cluster::daisy)",
-      linkage = "Ward (ward.D2)",
+      linkage = linkage_detail(r$base$linkage),
       fpz_method = if ((input$method %||% "k") == "k") "number of FPZs (k)" else "tree height cut",
       k = cu$k,
       cut_height_proportion = if (!is.null(cu$height)) input$cut_prop else NULL,
       silhouette_k_range = r$settings$k_range,
       mean_silhouette = round(cu$avg_sil, 4),
+      dissimilarity_explained = round(explained_now(), 4),
+      anosim_r = round(anosim_now(), 4),
+      stability = stability_or_null(),
       fpz = lapply(seq_len(cu$k), function(i) list(
         FPZ = i, name = st$labels[i], color = st$colors[i], segments = sm$segments[i],
         mean_silhouette = round(sm$mean_silhouette[i], 4))),
@@ -872,13 +1037,16 @@ server <- function(input, output, session) {
     s <- run_settings()
     data.frame(
       Setting = c("Variables", "Categorical", "Missing values", "Left out",
-                  "Distance", "Linkage", "FPZs", "Run at"),
+                  "Distance", "Linkage", "FPZs", "Explained", "ANOSIM R", "Run at"),
       Value = c(paste(s$variables, collapse = ", "),
-                s$categorical_variable %||% "None",
+                if (is.null(s$categorical_variable)) "None" else
+                  sprintf("%s (weight %s)", s$categorical_variable, format(s$categorical_weight)),
                 if (s$drop_missing) "Dropped" else "Kept",
                 if (is.null(s$leave_out)) "None" else
                   sprintf("%s: %s", s$leave_out$field, paste(s$leave_out$values, collapse = ", ")),
                 s$distance, s$linkage, s$k,
+                sprintf("%.0f%% of dissimilarity", 100 * s$dissimilarity_explained),
+                sprintf("%.2f", s$anosim_r),
                 format(rv$results$time, "%Y-%m-%d %H:%M"))
     )
   }, striped = FALSE, spacing = "xs", width = "100%", colnames = FALSE)
@@ -924,12 +1092,21 @@ server <- function(input, output, session) {
   export_plots <- reactive({
     plots <- list(
       "Biplot" = biplot_obj(),
-      "Mean silhouette by number of FPZs" = sil_curve_obj(),
+      "Choosing the number of FPZs" = sil_curve_obj(),
       "Mean silhouette by FPZ" = sil_by_fpz_obj(),
       "Silhouette widths" = sil_detail_obj(),
       "FPZ profiles" = heatmap_obj(),
       "Variable distributions" = tryCatch(dist_obj(), error = function(e) NULL)
     )
+    plots[["What separates the FPZs"]] <- separation_obj()
+    if (!is.null(structure_now())) {
+      plots[["Patch lengths"]] <- patch_obj()
+      plots[["Which FPZs meet"]] <- contacts_obj()
+    }
+    if (!is.null(stability_or_null())) {
+      plots[["Stability by number of FPZs"]] <- stab_k_obj()
+      plots[["Stability of each FPZ"]] <- tryCatch(stab_fpz_obj(), error = function(e) NULL)
+    }
     geo <- rv$results$prep$geo_var
     if (!is.null(geo)) {
       plots[[paste(geo, "by FPZ")]] <- tryCatch(composition_obj(), error = function(e) NULL)
@@ -980,6 +1157,8 @@ server <- function(input, output, session) {
           segments_csv = segments_df(),
           summary_csv = fpz_summary_table(summary_df(), zscores()),
           zscores_csv = zscores(),
+          structure_csv = if (!is.null(structure_now())) structure_now()$table,
+          separation_csv = separation(),
           plots = export_plots(),
           dendrogram = dendrogram_fun(),
           settings = run_settings()

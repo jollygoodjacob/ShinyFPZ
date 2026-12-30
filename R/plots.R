@@ -4,23 +4,45 @@
 fpz_factor <- function(fpz, labels) factor(labels[fpz], levels = labels)
 named_colors <- function(labels, colors) stats::setNames(colors, labels)
 
+# Long FPZ names: wrapped on axes, and spread over enough legend rows.
+wrap_labels <- function(width) {
+  function(l) vapply(strwrap(l, width, simplify = FALSE), paste, character(1), collapse = "\n")
+}
+# In the narrow plots beside the map, long names give way to FPZ numbers (the
+# FPZ key just below has the same order and colours).
+number_long_names <- function(plot, labels) {
+  if (max(nchar(labels)) <= 12) return(plot)
+  suppressMessages(plot + ggplot2::scale_y_discrete(labels = function(l) paste("FPZ", match(l, labels))))
+}
+legend_rows <- function(labels, chars = 85) max(1, min(4, ceiling(sum(nchar(labels) + 7) / chars)))
+
 plot_silhouette_curve <- function(sil_df, k_sel = NULL) {
-  p <- ggplot2::ggplot(sil_df, ggplot2::aes(k, avg_sil)) +
+  panels <- c("Mean silhouette width", "Dissimilarity explained (%)")
+  df <- data.frame(k = rep(sil_df$k, 2),
+                   value = c(sil_df$avg_sil, 100 * sil_df$explained),
+                   panel = factor(rep(panels, each = nrow(sil_df)), levels = panels))
+  p <- ggplot2::ggplot(df, ggplot2::aes(k, value)) +
     ggplot2::geom_line(colour = "#2C5C9A", linewidth = 1) +
-    ggplot2::geom_point(colour = "#2C5C9A", fill = "white", shape = 21, size = 2.8, stroke = 1.2)
+    ggplot2::geom_point(colour = "#2C5C9A", fill = "white", shape = 21, size = 2.4, stroke = 1.1)
   if (!is.null(k_sel) && k_sel %in% sil_df$k) {
-    sel <- sil_df[sil_df$k == k_sel, ]
+    sel <- df[df$k == k_sel, ]
+    sel$label <- sprintf(c("%.2f", "%.0f%%"), sel$value)
+    # Below the point where the curve goes on rising, else above it.
+    nxt <- df$value[match(paste(sel$panel, k_sel + 1), paste(df$panel, df$k))]
+    below <- !is.na(nxt) & nxt > sel$value
     p <- p +
       ggplot2::geom_vline(xintercept = k_sel, linetype = "dashed", colour = APP_COLORS$navy) +
-      ggplot2::geom_point(data = sel, colour = APP_COLORS$navy, size = 4.5) +
-      ggplot2::geom_text(data = sel, ggplot2::aes(label = sprintf("k = %d  ·  %.2f", k, avg_sil)),
-                         hjust = -0.1, vjust = -0.8, colour = APP_COLORS$navy,
-                         fontface = "bold", size = 3.8)
+      ggplot2::geom_point(data = sel, colour = APP_COLORS$navy, size = 3.6) +
+      ggplot2::geom_text(data = sel, ggplot2::aes(label = label), hjust = -0.25,
+                         vjust = ifelse(below, 1.7, -0.7),
+                         colour = APP_COLORS$navy, fontface = "bold", size = 3.4)
   }
   p +
-    ggplot2::scale_x_continuous(breaks = sil_df$k, expand = ggplot2::expansion(add = c(0.3, 1))) +
-    ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0.05, 0.2))) +
-    ggplot2::labs(x = "Number of FPZs (k)", y = "Mean silhouette width") +
+    ggplot2::facet_wrap(~panel, ncol = 1, scales = "free_y") +
+    ggplot2::scale_x_continuous(breaks = sil_df$k, guide = ggplot2::guide_axis(check.overlap = TRUE),
+                                expand = ggplot2::expansion(add = c(0.3, 1))) +
+    ggplot2::scale_y_continuous(n.breaks = 4, expand = ggplot2::expansion(mult = c(0.15, 0.25))) +
+    ggplot2::labs(x = "Number of FPZs (k)", y = NULL) +
     theme_fpz()
 }
 
@@ -34,7 +56,8 @@ plot_silhouette_by_fpz <- function(summary, colors) {
                        hjust = ifelse(summary$mean_silhouette >= 0, -0.15, 1.15),
                        size = 3.6, colour = APP_COLORS$ink) +
     ggplot2::scale_fill_manual(values = named_colors(nm, colors), guide = "none") +
-    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.05, 0.3))) +
+    ggplot2::scale_x_continuous(n.breaks = 4, expand = ggplot2::expansion(mult = c(0.05, 0.3))) +
+    ggplot2::scale_y_discrete(labels = wrap_labels(15)) +
     ggplot2::labs(x = "Mean silhouette width", y = NULL) +
     theme_fpz() +
     ggplot2::theme(panel.grid.major.y = ggplot2::element_blank())
@@ -48,7 +71,8 @@ plot_silhouette_detail <- function(fpz, sil_width, labels, colors) {
   ggplot2::ggplot(df, ggplot2::aes(x, s, fill = name)) +
     ggplot2::geom_col(width = 1) +
     ggplot2::geom_hline(yintercept = 0, colour = APP_COLORS$muted) +
-    ggplot2::scale_fill_manual(values = named_colors(labels, colors)) +
+    ggplot2::scale_fill_manual(values = named_colors(labels, colors),
+                               guide = ggplot2::guide_legend(nrow = legend_rows(labels))) +
     ggplot2::labs(x = "Segments, grouped by FPZ", y = "Silhouette width") +
     theme_fpz() +
     ggplot2::theme(axis.text.x = ggplot2::element_blank(),
@@ -121,7 +145,7 @@ plot_heatmap <- function(z_df, labels, text_size = 3.8) {
     ggplot2::geom_text(ggplot2::aes(label = sub("^[+-]0\\.0$", "0.0", sprintf("%+.1f", z)), colour = text_col),
                        size = text_size, family = "mono") +
     ggplot2::scale_colour_identity() +
-    ggplot2::scale_fill_gradient2(low = "#3B5B92", mid = "#F7F7F7", high = "#B5523B",
+    ggplot2::scale_fill_gradient2(low = "#B5523B", mid = "#F7F7F7", high = "#3B5B92",
                                   midpoint = 0, limits = c(-lim, lim),
                                   name = "z-score") +
     ggplot2::scale_x_discrete(position = "top") +
@@ -159,7 +183,9 @@ plot_longitudinal <- function(prof, labels, colors, river = NULL) {
     ggplot2::geom_line(ggplot2::aes(mid_km, ELE, group = piece), colour = "#C9D2DE", linewidth = 0.6) +
     ggplot2::geom_segment(ggplot2::aes(x = from_km, xend = to_km, y = ELE, yend = ELE, colour = name),
                           linewidth = 2.6, lineend = "butt") +
-    ggplot2::scale_colour_manual(values = named_colors(labels, colors), drop = TRUE) +
+    ggplot2::scale_colour_manual(values = named_colors(labels, colors), drop = TRUE,
+                                 guide = ggplot2::guide_legend(
+                                   nrow = legend_rows(unique(as.character(prof$name)), 75))) +
     ggplot2::labs(x = "Distance from source (km)", y = "Elevation (m)", title = river) +
     theme_fpz()
 }
@@ -188,6 +214,86 @@ plot_distributions <- function(X, fpz, labels, colors, vars, type = "box",
     ggplot2::scale_y_continuous(n.breaks = 4, guide = ggplot2::guide_axis(check.overlap = TRUE)) +
     ggplot2::labs(x = "FPZ", y = NULL) +
     theme_fpz()
+}
+
+#' Average Gower difference of each variable, between and within FPZs.
+plot_separation <- function(sep) {
+  sep$variable <- factor(sep$variable, levels = rev(sep$variable))
+  long <- data.frame(variable = rep(sep$variable, 2), value = c(sep$between, sep$within),
+                     pairs = rep(c("Between FPZs", "Within FPZs"), each = nrow(sep)))
+  ggplot2::ggplot(long, ggplot2::aes(value, variable)) +
+    ggplot2::geom_line(ggplot2::aes(group = variable), colour = "#C9D2DE", linewidth = 1.4) +
+    ggplot2::geom_point(ggplot2::aes(colour = pairs), size = 3) +
+    ggplot2::scale_colour_manual(values = c("Between FPZs" = "#B5523B", "Within FPZs" = "#3B5B92")) +
+    ggplot2::scale_x_continuous(limits = c(0, NA)) +
+    ggplot2::labs(x = "Mean difference between two segments (0-1)", y = NULL) +
+    theme_fpz()
+}
+
+#' How often segments of two FPZs touch.
+plot_contacts <- function(contacts, labels, text_size = 3.6) {
+  k <- length(labels)
+  df <- expand.grid(a = seq_len(k), b = seq_len(k))
+  df$n <- as.vector(contacts)
+  df <- df[df$a > df$b, ]
+  df$y <- factor(labels[df$a], levels = rev(labels[-1]))
+  df$x <- factor(labels[df$b], levels = labels[-k])
+  df$ink <- ifelse(df$n > 0.55 * max(df$n), "white", APP_COLORS$ink)
+  ggplot2::ggplot(df, ggplot2::aes(x, y, fill = n)) +
+    ggplot2::geom_tile(colour = "white", linewidth = 1.2) +
+    ggplot2::geom_text(ggplot2::aes(label = n, colour = ink), size = text_size) +
+    ggplot2::scale_colour_identity() +
+    ggplot2::scale_fill_gradient(low = "#F2F4F7", high = "#1F4E86", guide = "none") +
+    ggplot2::scale_x_discrete(labels = wrap_labels(16)) +
+    ggplot2::scale_y_discrete(labels = wrap_labels(24)) +
+    ggplot2::labs(x = NULL, y = NULL) +
+    theme_fpz() +
+    ggplot2::theme(panel.grid = ggplot2::element_blank())
+}
+
+plot_patch_lengths <- function(patches, labels, colors) {
+  patches$name <- factor(labels[patches$FPZ], levels = rev(labels))
+  mid <- stats::aggregate(km ~ name, patches, stats::median)
+  ggplot2::ggplot(patches, ggplot2::aes(km, name)) +
+    ggplot2::geom_point(ggplot2::aes(colour = name), alpha = 0.55, size = 2,
+                        position = ggplot2::position_jitter(width = 0, height = 0.18, seed = 1)) +
+    ggplot2::geom_point(data = mid, shape = 124, size = 6, colour = APP_COLORS$ink) +
+    ggplot2::scale_x_log10(labels = function(v) format(v, drop0trailing = TRUE, trim = TRUE, scientific = FALSE)) +
+    ggplot2::scale_colour_manual(values = named_colors(labels, colors), guide = "none") +
+    ggplot2::labs(x = "Patch length (km, log scale)", y = NULL) +
+    theme_fpz()
+}
+
+plot_stability_by_k <- function(df, k_sel = NULL) {
+  p <- ggplot2::ggplot(df, ggplot2::aes(k, median)) +
+    ggplot2::geom_ribbon(ggplot2::aes(ymin = low, ymax = high), fill = "#2C5C9A", alpha = 0.18) +
+    ggplot2::geom_line(colour = "#2C5C9A", linewidth = 1) +
+    ggplot2::geom_point(colour = "#2C5C9A", fill = "white", shape = 21, size = 2.6, stroke = 1.2)
+  if (!is.null(k_sel) && k_sel %in% df$k) {
+    p <- p + ggplot2::geom_vline(xintercept = k_sel, linetype = "dashed", colour = APP_COLORS$navy) +
+      ggplot2::geom_point(data = df[df$k == k_sel, ], colour = APP_COLORS$navy, size = 4)
+  }
+  p +
+    ggplot2::scale_x_continuous(breaks = df$k, guide = ggplot2::guide_axis(check.overlap = TRUE)) +
+    ggplot2::coord_cartesian(ylim = c(min(0, df$low), 1)) +
+    ggplot2::labs(x = "Number of FPZs (k)", y = "Agreement (adjusted Rand)") +
+    theme_fpz()
+}
+
+plot_stability_by_fpz <- function(jaccard, labels, colors) {
+  df <- data.frame(name = factor(labels, levels = rev(labels)), j = jaccard)
+  ggplot2::ggplot(df, ggplot2::aes(j, name, fill = name)) +
+    ggplot2::geom_col(width = 0.6) +
+    ggplot2::geom_vline(xintercept = c(0.6, 0.75), linetype = c("dotted", "dashed"),
+                        colour = APP_COLORS$muted) +
+    ggplot2::geom_text(ggplot2::aes(label = sprintf("%.2f", j)), hjust = 1.2, size = 3.4,
+                       colour = "white", fontface = "bold") +
+    ggplot2::scale_fill_manual(values = named_colors(labels, colors), guide = "none") +
+    ggplot2::scale_x_continuous(limits = c(0, 1), breaks = c(0, 0.5, 1)) +
+    ggplot2::scale_y_discrete(labels = wrap_labels(15)) +
+    ggplot2::labs(x = "FPZ recovered (Jaccard)", y = NULL) +
+    theme_fpz() +
+    ggplot2::theme(panel.grid.major.y = ggplot2::element_blank())
 }
 
 #' Tighter text and margins for plots shown in the app, scaled to the height

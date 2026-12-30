@@ -79,6 +79,7 @@ write_settings_json <- function(settings, file) {
 
 #' Everything in one zip.
 write_bundle <- function(file, layer, segments_csv, summary_csv, zscores_csv,
+                         structure_csv = NULL, separation_csv = NULL,
                          plots, dendrogram, settings) {
   dir <- tempfile("fpz_bundle_")
   dir.create(dir)
@@ -87,6 +88,12 @@ write_bundle <- function(file, layer, segments_csv, summary_csv, zscores_csv,
   utils::write.csv(segments_csv, file.path(dir, "FPZ_segments.csv"), row.names = FALSE)
   utils::write.csv(summary_csv, file.path(dir, "FPZ_summary.csv"), row.names = FALSE)
   utils::write.csv(zscores_csv, file.path(dir, "FPZ_profiles_zscores.csv"), row.names = FALSE)
+  if (!is.null(structure_csv)) {
+    utils::write.csv(structure_csv, file.path(dir, "FPZ_network_structure.csv"), row.names = FALSE)
+  }
+  if (!is.null(separation_csv)) {
+    utils::write.csv(separation_csv, file.path(dir, "FPZ_variable_separation.csv"), row.names = FALSE)
+  }
   save_figures_pdf(file.path(dir, "FPZ_figures.pdf"), plots, dendrogram)
   save_figures_png(file.path(dir, "figures"), plots, dendrogram)
   write_settings_json(settings, file.path(dir, "run_settings.json"))

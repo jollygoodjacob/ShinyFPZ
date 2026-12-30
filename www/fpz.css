@@ -302,3 +302,12 @@ body { background: var(--fpz-ground); color: var(--fpz-ink); }
 
 /* Hold the tiles' height before their numbers arrive, so nothing shifts. */
 .fpz-kpi { min-height: 3.1rem; }
+
+/* Network structure table */
+.fpz-structure td:nth-child(2) { width: auto; }
+.fpz-structure td:first-child { width: 30%; padding: 3px 10px; white-space: normal; }
+.fpz-structure th { white-space: normal; vertical-align: bottom; line-height: 1.2; }
+.fpz-structure th:first-child { padding-left: 10px; }
+.fpz-tip { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+.fpz-structure .fpz-pop-swatch { margin-right: 6px; }
+.fpz-tab .card-body.fpz-structure-body { overflow-x: hidden; overflow-y: auto; }
