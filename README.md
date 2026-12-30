@@ -10,6 +10,7 @@ MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://mit-license.org
 [![GitHub
 release](https://img.shields.io/github/v/release/jollygoodjacob/ShinyFPZ)](https://github.com/jollygoodjacob/ShinyFPZ/releases)
 [![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://GitHub.com/jollygoodjacob/ShinyFPZ/graphs/commit-activity)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19241969.svg)](https://doi.org/10.5281/zenodo.19241969) 
 
 **ShinyFPZ** is an interactive R Shiny application for classifying river
 networks into Functional Process Zones (FPZs) using the hydrogeomorphic
